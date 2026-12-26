@@ -43,3 +43,11 @@ resulting settlement, get the user's OK, then `--apply`.
 - Test the app with Playwright (`/opt/pw-browsers/chromium`): load `file:///.../index.html`, import JSON via `#file-input`.
 - After pushing, Pages rebuilds in about a minute; browsers cache it, so use a `?v=N` query to bypass.
 - Sync code lives at the bottom of `index.html` (`initSync`, `pushToRemote`); a `?sync=<db url>` link configures a new device.
+
+## Batch workflow (agreed 2026-12-26)
+1. User sends screenshots of transactions. List the transactions one by one in a numbered table (date, description, amount, card/payer).
+2. The user replies per line with "split" or "Vienna only" (or "Matt only"). Payer = card owner unless told otherwise. Do not guess; ask on unclear lines.
+3. Show the resulting additions and the HKD settlement, get OK, then `tools/fb.py add --apply`.
+4. After every `--apply`, append an entry to `LOG.md` (date, what was added, counts, settlement) and commit + push on the dev branch,
+   so the repo always shows when the data was last updated. Never put the database URL or itemised data in the log (the repo is public).
+5. At the start of a session, read `LOG.md` to say when we last updated.
