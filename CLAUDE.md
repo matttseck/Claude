@@ -7,7 +7,7 @@ Develop and push on that branch only. Do not open a PR unless asked.
 ## Where the data lives
 Firebase Realtime Database, node `expenses-data` = `{ sessions: [], expenses: [], lastUpdated }`.
 The app syncs to it live on both phones. **The database URL is not stored in this repo** (rules are open,
-so the URL is effectively a password). Read it from `$FIREBASE_DB_URL`, or ask the user.
+so the URL is effectively a password). Read it from `$FIREBASE_DB_URL`; if unset, ask the user for it (they can find it in the app's Cloud Sync dialog or the Firebase console). Never write it to any file in the repo.
 The session's network policy must allow the database host, or requests get a 403 from the proxy.
 
 `python3 tools/fb.py show` prints counts and the HKD settlement; `python3 tools/fb.py add new.json [--apply]`
@@ -16,7 +16,7 @@ Never delete or edit existing expenses unless the user asks. Show a table of wha
 resulting settlement, get the user's OK, then `--apply`.
 
 ## Data model
-- Session: `{id, name, note, defaultCurrency, settled, createdAt}`. Current: `japan2610` (Japan Oct 2026, JPY), `korea2609` (Korea Sep 2026, KRW).
+- Session: `{id, name, note, defaultCurrency, settled, createdAt}`. Current: `japan2610` (Japan Oct 2026, settled), `korea2609` (Korea Sep 2026, settled), `mix2612` (Oct-Dec 2026 HK & trips, HKD, open), `vn2612` (Vietnam Dec 2026 Da Nang, open, NOT charged to Vienna yet). The tracker covers all shared spending, not just trips.
 - Expense: `{id, sessionId, amount, currency, description, date (YYYY-MM-DD), paidBy: matt|vienna, forWhom: matt|vienna|both, splitRatio (Matt %, default 50), category, createdAt, hkd?}`.
 - `hkd` = the HKD actually charged on a card statement for that expense. It is the settlement value. Without it the app
   converts at the average rate (sum hkd / sum amount per currency across all statement-backed expenses). Expenses in HKD need no `hkd`.
@@ -33,11 +33,14 @@ resulting settlement, get the user's OK, then `--apply`.
 - Statement HKD for one charge covering several entries: split in proportion to the foreign amounts.
 - Final answer to the user is always a single HKD figure ("Vienna pays Matt HK$...") per session and overall.
 
-## Open items (as of 2026-10-24)
-- Bic Camera: statement says JPY 46,189, receipt says 47,189 (receipt kept).
-- Hotels/flights (Korea HKD 2,515 + 5,670; Japan HKD 7,660.04 + 6,314), HK Express HKD 920 and the Ami dinner HKD 3,745 assumed paid by Matt, placeholder dates.
-- Vienna's card statement not yet seen; her purchases use the average rate.
-- Korea lines 12-13 Sep on Matt's card may be incomplete (screenshots were cut off).
+## Open items (as of 2026-12-27)
+- Everything on the user's cards is paid by Matt (the user), including cards in other names. Only ask who each line is for: split / Vienna only / Matt only. Unmarked lines are skipped (Matt only).
+- Placeholder dates (statement month) on: HK Express HKD 6,694, Trip.com HKD 2,613.13 (net of 3,904.87 refund, Vienna only), Citysuper Southside 330, Skyliner JPY 4,620, MoneyHero x2, Mister Keen Sports, Wayfoong Fleur.
+- Categories guessed "other": Centurion Hotel JPY 600, Shinseijidoshiya JPY 14,720, Pictlink JPY 550, six APIER charges (HK).
+- Not added (unmarked, so skipped): The Temptation Hanoi VND 1,000,000, eVisa Vietnam VND 671,876. Unclear whether Trip.com HKD 3,052.24 and 2,613.13 belong in `vn2612`.
+- Possible duplicate car park HKD 470 (BOC statement line vs Mox 30 Nov): only the Mox one was added.
+- Older: Bic Camera statement JPY 46,189 vs receipt 47,189 (receipt kept); Korea 12-13 Sep lines on Matt's card may be incomplete.
+- Hotels/flights in `japan2610` and `korea2609` were assumed paid by Matt with placeholder dates.
 
 ## Dev notes
 - Test the app with Playwright (`/opt/pw-browsers/chromium`): load `file:///.../index.html`, import JSON via `#file-input`.
