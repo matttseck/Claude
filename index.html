@@ -708,6 +708,47 @@ input[type="file"] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ─── BREAKDOWN VIEW ─── */
+.bd-scope { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.bd-grid { display: grid; gap: 12px; grid-template-columns: 1fr; margin-bottom: 12px; }
+@media (min-width: 760px) { .bd-grid { grid-template-columns: 1fr 1fr; } }
+.bd-card { background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow); }
+.bd-card h3 { margin: 0 0 10px; font-size: .82rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; gap: 8px; }
+.bd-card h3 .bd-total { color: var(--text); text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.bd-row { display: block; width: 100%; background: none; border: 0; padding: 6px 0; text-align: left; cursor: pointer; font: inherit; color: var(--text); border-radius: var(--radius-sm); }
+.bd-row:hover { background: var(--accent-light); }
+.bd-row.on { background: var(--accent-light); outline: 1px solid var(--accent); }
+.bd-row-top { display: flex; justify-content: space-between; gap: 8px; font-size: .86rem; }
+.bd-label { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-val small { color: var(--text-tertiary); font-size: .72rem; margin-left: 4px; }
+.bd-track { height: 8px; background: var(--border-light); border-radius: 4px; margin: 4px 0 2px; overflow: hidden; }
+.bd-fill { height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.bd-sub { font-size: .7rem; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.bd-check { font-size: .86rem; }
+.bd-check div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border-light); font-variant-numeric: tabular-nums; }
+.bd-check div:last-child { border-bottom: 0; }
+.bd-check .ok { color: var(--success); font-weight: 600; }
+.bd-check .bad { color: var(--danger); font-weight: 600; }
+.bd-check .muted { color: var(--text-tertiary); font-size: .76rem; }
+.bd-ledger-wrap { overflow-x: auto; border: 1px solid var(--border-light); border-radius: var(--radius-lg); background: var(--surface); }
+table.bd-ledger { border-collapse: collapse; width: 100%; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.bd-ledger th, .bd-ledger td { padding: 7px 9px; text-align: left; border-bottom: 1px solid var(--border-light); white-space: nowrap; }
+.bd-ledger th { position: sticky; top: 0; background: var(--surface-raised); cursor: pointer; font-weight: 600; color: var(--text-secondary); user-select: none; }
+.bd-ledger th.num, .bd-ledger td.num { text-align: right; }
+.bd-ledger td.desc { white-space: normal; min-width: 180px; }
+.bd-ledger tbody tr { cursor: pointer; }
+.bd-ledger tbody tr:hover { background: var(--accent-light); }
+.bd-ledger tfoot td { font-weight: 700; border-top: 2px solid var(--border); border-bottom: 0; }
+.bd-ledger .est { color: var(--warning); }
+.bd-ledger .pos { color: var(--vienna); }
+.bd-ledger .neg { color: var(--matt); }
+.bd-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 8px; }
+.bd-tools input[type=search] { flex: 1; min-width: 160px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font-size: .8rem; }
+.bd-h { margin: 18px 0 4px; font-size: 1rem; font-family: var(--font-display); }
+.bd-note { font-size: .76rem; color: var(--text-tertiary); margin: 0 0 8px; }
+.expense-net { display: block; font-size: .68rem; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 </style>
 
 <div class="app" id="app">
@@ -1195,6 +1236,8 @@ function render() {
   renderSessionBar();
   if (state.activeView === 'overview') {
     renderOverview();
+  } else if (state.activeView === 'breakdown') {
+    renderBreakdown();
   } else {
     renderSessionDetail(state.activeView);
     setupInlineForm();
@@ -1203,7 +1246,7 @@ function render() {
 
 function renderSessionBar() {
   const bar = document.getElementById('session-bar');
-  let html = `<button class="session-tab ${state.activeView === 'overview' ? 'active' : ''}" onclick="switchView('overview')">Overview</button>`;
+  let html = `<button class="session-tab ${state.activeView === 'overview' ? 'active' : ''}" onclick="switchView('overview')">Overview</button><button class="session-tab ${state.activeView === 'breakdown' ? 'active' : ''}" onclick="switchView('breakdown')">Breakdown</button>`;
   state.sessions.forEach(s => {
     const isSettled = isSessionSettled(s.id);
     html += `<button class="session-tab ${state.activeView === s.id ? 'active' : ''}" onclick="switchView('${s.id}')">${escapeHtml(s.name)}${isSettled ? '<span class="settled-dot"></span>' : ''}</button>`;
@@ -1283,7 +1326,7 @@ function renderSessionDetail(sessionId) {
   if (activeFilters.paidBy) expenses = expenses.filter(e => e.paidBy === activeFilters.paidBy);
   if (activeFilters.category) expenses = expenses.filter(e => e.category === activeFilters.category);
 
-  expenses.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
+  sortedExpenses(expenses);
 
   const main = document.getElementById('main-content');
   let html = '';
@@ -1420,6 +1463,7 @@ function renderSessionDetail(sessionId) {
         <div class="expense-amount-col">
           ${expenseAmountHtml(e, rates)}
           <span class="expense-for">for ${forLabel}</span>
+          ${expenseNetHtml(e, rates)}
         </div>
         <button class="expense-delete" onclick="event.stopPropagation();quickDelete('${e.id}')" title="Delete">&times;</button>
       </div>`;
@@ -1493,6 +1537,239 @@ function switchView(view) {
 function setFilter(key, value) {
   activeFilters[key] = value;
   render();
+}
+
+
+/* ─── BREAKDOWN & LEDGER ─── */
+const PLACES = { HKD:'Hong Kong', JPY:'Japan', KRW:'Korea', VND:'Vietnam', USD:'US / online', EUR:'Europe', GBP:'UK',
+  TWD:'Taiwan', THB:'Thailand', SGD:'Singapore', CNY:'China', MYR:'Malaysia', PHP:'Philippines',
+  AUD:'Australia', NZD:'New Zealand', CAD:'Canada', CHF:'Switzerland' };
+let bd = { scope: 'open', filter: null, sortKey: 'date', sortDir: -1, q: '' };
+let expenseSort = 'newest';
+
+function bdScopeIds() {
+  if (bd.scope === 'all') return state.sessions.map(s => s.id);
+  if (bd.scope === 'open') return state.sessions.filter(s => !s.settled).map(s => s.id);
+  return [bd.scope];
+}
+
+function ledgerRows(ids) {
+  const rates = getAvgRates();
+  const names = Object.fromEntries(state.sessions.map(s => [s.id, s.name]));
+  const rows = []; let missing = 0;
+  state.expenses.filter(e => ids.includes(e.sessionId)).forEach(e => {
+    const h = expenseHkd(e, rates);
+    if (!h) { missing++; return; }
+    const pct = e.forWhom === 'matt' ? 100 : e.forWhom === 'vienna' ? 0 : (e.splitRatio != null ? e.splitRatio : 50);
+    const mattShare = h.value * pct / 100, viennaShare = h.value - mattShare;
+    const net = e.paidBy === 'matt' ? viennaShare : -mattShare;   // > 0: Vienna owes Matt
+    rows.push({ e, sid: e.sessionId, session: names[e.sessionId] || '', hkd: h.value, src: h.source, pct,
+      mattShare, viennaShare, net, month: (e.date || '').slice(0, 7), place: PLACES[e.currency] || e.currency });
+  });
+  return { rows, missing, rates };
+}
+
+function bdVal(r, key) {
+  return { category: r.e.category, place: r.place, month: r.month, sid: r.sid, paid: r.e.paidBy,
+    for: r.e.forWhom === 'both' ? 'split' : r.e.forWhom }[key];
+}
+
+function bdGroup(rows, keyFn) {
+  const m = new Map();
+  rows.forEach(r => {
+    const k = keyFn(r);
+    const g = m.get(k) || { key: k, hkd: 0, count: 0, matt: 0, vienna: 0, net: 0 };
+    g.hkd += r.hkd; g.count++; g.matt += r.mattShare; g.vienna += r.viennaShare; g.net += r.net;
+    m.set(k, g);
+  });
+  return [...m.values()];
+}
+
+function bdCard(title, groups, total, filterKey, labelFn, colorFn) {
+  const max = Math.max(...groups.map(g => g.hkd), 1);
+  const rows = groups.map(g => {
+    const on = bd.filter && bd.filter.key === filterKey && bd.filter.val === g.key;
+    const dir = g.net > 0.005 ? 'Vienna owes Matt' : g.net < -0.005 ? 'Matt owes Vienna' : 'even';
+    const tip = `${labelFn(g.key)}: ${fmtCurrency(g.hkd, 'HKD')} (${(g.hkd / total * 100).toFixed(1)}%), ${g.count} lines. Tap to list them below.`;
+    return `<button class="bd-row ${on ? 'on' : ''}" title="${escapeHtml(tip)}" onclick="bdSet('${filterKey}','${g.key}')">
+      <div class="bd-row-top"><span class="bd-label"><span class="category-dot" style="background:${colorFn(g.key)}"></span>${escapeHtml(labelFn(g.key))}</span>
+        <span class="bd-val">${fmtCurrency(g.hkd, 'HKD')}<small>${(g.hkd / total * 100).toFixed(1)}%</small></span></div>
+      <div class="bd-track"><div class="bd-fill" style="width:${(g.hkd / max * 100).toFixed(1)}%;background:${colorFn(g.key)}"></div></div>
+      <div class="bd-sub">${g.count} line${g.count > 1 ? 's' : ''} · Matt's share ${fmtCurrency(g.matt, 'HKD')} · Vienna's share ${fmtCurrency(g.vienna, 'HKD')}${dir !== 'even' ? ' · ' + dir + ' ' + fmtCurrency(Math.abs(g.net), 'HKD') : ''}</div>
+    </button>`;
+  }).join('');
+  return `<div class="bd-card"><h3><span>${title}</span><span class="bd-total">${fmtCurrency(total, 'HKD')}</span></h3>${rows}</div>`;
+}
+
+function bdSet(key, val) {
+  bd.filter = (bd.filter && bd.filter.key === key && bd.filter.val === val) ? null : { key, val };
+  render();
+  const el = document.getElementById('bd-ledger-anchor');
+  if (el && bd.filter) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function bdScope(v) { bd.scope = v; bd.filter = null; render(); }
+function bdSort(k) {
+  if (bd.sortKey === k) bd.sortDir = -bd.sortDir; else { bd.sortKey = k; bd.sortDir = (k === 'date' || k === 'hkd' || k === 'matt' || k === 'vienna' || k === 'net') ? -1 : 1; }
+  render();
+}
+function openBreakdown(sessionId) { bd.scope = sessionId; bd.filter = null; switchView('breakdown'); }
+function setSort(v) { expenseSort = v; render(); }
+
+function fmtMonth(m) {
+  const d = new Date(m + '-01T00:00:00');
+  return isNaN(d) ? m : d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+}
+function sgn(n) { return (n > 0.005 ? '+' : n < -0.005 ? '−' : '') + fmtCurrency(Math.abs(n), 'HKD').replace('HK$', ''); }
+function num(n) { return fmtCurrency(n, 'HKD').replace('HK$', ''); }
+
+function bdFiltered(rows) {
+  let out = rows;
+  if (bd.filter) out = out.filter(r => bdVal(r, bd.filter.key) === bd.filter.val);
+  const q = bd.q.trim().toLowerCase();
+  if (q) out = out.filter(r => (r.e.description + ' ' + r.session + ' ' + (CATEGORIES[r.e.category]?.name || '')).toLowerCase().includes(q));
+  const getters = {
+    date: r => r.e.date || '', desc: r => (r.e.description || '').toLowerCase(), session: r => r.session.toLowerCase(),
+    category: r => r.e.category, paid: r => r.e.paidBy, for: r => r.e.forWhom,
+    hkd: r => r.hkd, matt: r => r.mattShare, vienna: r => r.viennaShare, net: r => r.net
+  };
+  const g = getters[bd.sortKey] || getters.date;
+  return out.slice().sort((a, b) => {
+    const x = g(a), y = g(b);
+    return (x < y ? -1 : x > y ? 1 : 0) * bd.sortDir || (a.e.createdAt - b.e.createdAt);
+  });
+}
+
+function bdQuery(v) { bd.q = v; renderLedgerOnly(); }
+
+function ledgerTable(rows) {
+  const vis = bdFiltered(rows);
+  const th = (k, label, cls) => `<th class="${cls || ''}" onclick="bdSort('${k}')">${label}${bd.sortKey === k ? (bd.sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  const body = vis.map(r => {
+    const e = r.e, cat = CATEGORIES[e.category] || CATEGORIES.other;
+    const forL = e.forWhom === 'both' ? `Split ${r.pct}/${100 - r.pct}` : (e.forWhom === 'matt' ? 'Matt' : 'Vienna');
+    const amt = e.currency === 'HKD' ? '' : fmtCurrency(e.amount, e.currency);
+    return `<tr onclick="openExpenseModal('${e.id}')">
+      <td>${fmtDate(e.date)}</td><td class="desc">${escapeHtml(e.description || 'Untitled')}</td><td>${escapeHtml(r.session)}</td>
+      <td><span class="category-dot" style="background:${cat.color}"></span> ${escapeHtml(cat.name)}</td>
+      <td>${e.paidBy === 'matt' ? 'Matt' : 'Vienna'}</td><td>${forL}</td><td class="num">${amt}</td>
+      <td class="num ${r.src === 'estimate' ? 'est' : ''}" ${r.src === 'estimate' ? 'title="Estimated at the average rate"' : ''}>${r.src === 'estimate' ? '≈ ' : ''}${num(r.hkd)}</td>
+      <td class="num">${num(r.mattShare)}</td><td class="num">${num(r.viennaShare)}</td>
+      <td class="num ${r.net > 0.005 ? 'pos' : r.net < -0.005 ? 'neg' : ''}">${sgn(r.net)}</td></tr>`;
+  }).join('');
+  const t = vis.reduce((a, r) => ({ hkd: a.hkd + r.hkd, m: a.m + r.mattShare, v: a.v + r.viennaShare, n: a.n + r.net }), { hkd: 0, m: 0, v: 0, n: 0 });
+  return `<div class="bd-ledger-wrap"><table class="bd-ledger"><thead><tr>
+      ${th('date', 'Date')}${th('desc', 'Description')}${th('session', 'Session')}${th('category', 'Category')}${th('paid', 'Paid by')}${th('for', 'For')}
+      <th class="num">Amount</th>${th('hkd', 'HK$ value', 'num')}${th('matt', "Matt's share", 'num')}${th('vienna', "Vienna's share", 'num')}${th('net', 'Vienna owes Matt', 'num')}
+    </tr></thead><tbody>${body || '<tr><td colspan="11">No lines match.</td></tr>'}</tbody>
+    <tfoot><tr><td colspan="7">${vis.length} line${vis.length !== 1 ? 's' : ''} shown</td><td class="num">${num(t.hkd)}</td><td class="num">${num(t.m)}</td><td class="num">${num(t.v)}</td><td class="num">${sgn(t.n)}</td></tr></tfoot>
+    </table></div>`;
+}
+
+function renderLedgerOnly() {
+  const box = document.getElementById('bd-ledger-box');
+  if (!box) return;
+  box.innerHTML = ledgerTable(ledgerRows(bdScopeIds()).rows);
+}
+
+function exportLedgerCsv() {
+  const { rows } = ledgerRows(bdScopeIds());
+  const vis = bdFiltered(rows);
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['Date', 'Description', 'Session', 'Category', 'Paid by', 'For', 'Matt %', 'Currency', 'Amount', 'HKD value', 'HKD source', "Matt's share", "Vienna's share", 'Vienna owes Matt'].map(q).join(',')];
+  vis.forEach(r => lines.push([r.e.date, r.e.description, r.session, r.e.category, r.e.paidBy, r.e.forWhom, r.pct, r.e.currency, r.e.amount,
+    r.hkd.toFixed(2), r.src, r.mattShare.toFixed(2), r.viennaShare.toFixed(2), r.net.toFixed(2)].map(q).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+  a.download = 'expenses-ledger.csv'; a.click();
+}
+
+function renderBreakdown() {
+  const main = document.getElementById('main-content');
+  const ids = bdScopeIds();
+  const { rows, missing, rates } = ledgerRows(ids);
+  const chip = (v, label) => `<button class="filter-chip ${bd.scope === v ? 'active' : ''}" onclick="bdScope('${v}')">${escapeHtml(label)}</button>`;
+  let html = `<div class="session-header"><div class="session-header-left"><h2>Breakdown</h2>
+    <div class="note">Every figure here is worked out from the lines in the table at the bottom. Tap any bar to list its lines.</div></div></div>
+    <div class="bd-scope">${chip('open', 'Open sessions')}${chip('all', 'All sessions')}${state.sessions.map(s => chip(s.id, s.name)).join('')}</div>`;
+
+  if (!rows.length) { main.innerHTML = html + '<div class="empty-state"><p>No expenses in this selection.</p></div>'; return; }
+
+  const total = rows.reduce((a, r) => a + r.hkd, 0);
+  const mattPaid = rows.filter(r => r.e.paidBy === 'matt').reduce((a, r) => a + r.hkd, 0);
+  const viennaPaid = total - mattPaid;
+  const mattShare = rows.reduce((a, r) => a + r.mattShare, 0);
+  const viennaShare = total - mattShare;
+  const bal = mattPaid - mattShare;
+  const netSum = rows.reduce((a, r) => a + r.net, 0);
+  const est = rows.filter(r => r.src === 'estimate');
+  const ok = (c) => c ? '<span class="ok">✓ matches</span>' : '<span class="bad">✗ does not match</span>';
+  const close = (a, b) => Math.abs(a - b) < 0.01;
+  const rateTxt = Object.entries(rates).filter(([c]) => c !== 'HKD').map(([c, r]) => `1 ${c} = HK$${r.toFixed(c === 'KRW' || c === 'JPY' || c === 'VND' ? 5 : 4)}`).join(', ');
+
+  html += `<div class="bd-grid"><div class="bd-card"><h3><span>Check the maths</span><span class="bd-total">${rows.length} lines</span></h3><div class="bd-check">
+      <div><span>Total spent (sum of every line, in HKD)</span><strong>${fmtCurrency(total, 'HKD')}</strong></div>
+      <div><span>Matt paid ${fmtCurrency(mattPaid, 'HKD')} + Vienna paid ${fmtCurrency(viennaPaid, 'HKD')}</span>${ok(close(mattPaid + viennaPaid, total))}</div>
+      <div><span>Matt's share ${fmtCurrency(mattShare, 'HKD')} + Vienna's share ${fmtCurrency(viennaShare, 'HKD')}</span>${ok(close(mattShare + viennaShare, total))}</div>
+      <div><span>Matt paid − Matt's share</span><strong>${fmtCurrency(bal, 'HKD')}</strong></div>
+      <div><span>Sum of the "Vienna owes Matt" column</span>${ok(close(netSum, bal))}</div>
+      <div><span><strong>${bal >= 0 ? 'Vienna pays Matt' : 'Matt pays Vienna'}</strong></span><strong>${fmtCurrency(Math.abs(bal), 'HKD')}</strong></div>
+      <div class="muted"><span>${est.length ? `${est.length} line${est.length > 1 ? 's' : ''} (${fmtCurrency(est.reduce((a, r) => a + r.hkd, 0), 'HKD')}) have no card-statement HKD and use the average rate: ${rateTxt}.` : 'Every line uses its HKD amount from the card statement or is in HKD.'}${missing ? ` ${missing} line${missing > 1 ? 's' : ''} left out (no rate).` : ''}</span></div>
+    </div></div>`;
+
+  const forG = bdGroup(rows, r => bdVal(r, 'for')).sort((a, b) => b.hkd - a.hkd);
+  const paidG = bdGroup(rows, r => r.e.paidBy).sort((a, b) => b.hkd - a.hkd);
+  const sessG = bdGroup(rows, r => r.sid).sort((a, b) => b.hkd - a.hkd);
+  const sessName = id => (state.sessions.find(s => s.id === id) || {}).name || id;
+  const personColor = k => k === 'matt' ? 'var(--matt)' : k === 'vienna' ? 'var(--vienna)' : 'var(--accent)';
+  html += bdCard('Who paid', paidG, total, 'paid', k => k === 'matt' ? 'Matt paid' : 'Vienna paid', personColor);
+  html += `</div><div class="bd-grid">`;
+  html += bdCard('Who it was for', forG, total, 'for', k => k === 'split' ? 'Split' : (k === 'matt' ? 'Matt only' : 'Vienna only'), personColor);
+  html += bdCard('By session', sessG, total, 'sid', sessName, () => 'var(--accent)');
+  html += `</div><div class="bd-grid">`;
+  html += bdCard('By category', bdGroup(rows, r => r.e.category).sort((a, b) => b.hkd - a.hkd), total, 'category',
+    k => (CATEGORIES[k] || CATEGORIES.other).name, k => (CATEGORIES[k] || CATEGORIES.other).color);
+  html += bdCard('Where (by currency charged)', bdGroup(rows, r => r.place).sort((a, b) => b.hkd - a.hkd), total, 'place', k => k, () => 'var(--accent)');
+  html += `</div><div class="bd-grid">`;
+  html += bdCard('By month', bdGroup(rows, r => r.month).sort((a, b) => a.key < b.key ? -1 : 1), total, 'month', fmtMonth, () => 'var(--accent)');
+  const top = rows.slice().sort((a, b) => b.hkd - a.hkd).slice(0, 8);
+  const topMax = top[0].hkd;
+  html += `<div class="bd-card"><h3><span>Largest lines</span><span class="bd-total">top ${top.length}</span></h3>${top.map(r => `
+    <button class="bd-row" onclick="openExpenseModal('${r.e.id}')"><div class="bd-row-top"><span class="bd-label">${escapeHtml(r.e.description || 'Untitled')}</span><span class="bd-val">${fmtCurrency(r.hkd, 'HKD')}</span></div>
+    <div class="bd-track"><div class="bd-fill" style="width:${(r.hkd / topMax * 100).toFixed(1)}%;background:${(CATEGORIES[r.e.category] || CATEGORIES.other).color}"></div></div></button>`).join('')}</div></div>`;
+
+  html += `<h3 class="bd-h" id="bd-ledger-anchor">Every line, with the maths</h3>
+    <p class="bd-note">Tap a column heading to sort, tap a bar above to filter, tap a line to edit it. Positive = Vienna owes Matt. "≈" means converted at the average rate.</p>
+    <div class="bd-tools">
+      ${bd.filter ? `<button class="filter-chip active" onclick="bdSet('${bd.filter.key}','${bd.filter.val}')">Filter: ${escapeHtml(String(bd.filter.val))} ✕</button>` : ''}
+      <input type="search" placeholder="Search description, session, category" value="${escapeHtml(bd.q)}" oninput="bdQuery(this.value)">
+      <button class="filter-chip" onclick="exportLedgerCsv()">Download CSV</button>
+    </div><div id="bd-ledger-box">${ledgerTable(rows)}</div>`;
+  main.innerHTML = html;
+}
+
+function sortedExpenses(list) {
+  const rates = getAvgRates();
+  const hk = e => { const h = expenseHkd(e, rates); return h ? h.value : 0; };
+  const byDate = (a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt;
+  const fns = {
+    newest: byDate,
+    oldest: (a, b) => -byDate(a, b),
+    largest: (a, b) => hk(b) - hk(a),
+    smallest: (a, b) => hk(a) - hk(b),
+    category: (a, b) => a.category.localeCompare(b.category) || byDate(a, b),
+    description: (a, b) => (a.description || '').localeCompare(b.description || '')
+  };
+  return list.sort(fns[expenseSort] || byDate);
+}
+
+function expenseNetHtml(e, rates) {
+  const h = expenseHkd(e, rates);
+  if (!h) return '';
+  const pct = e.forWhom === 'matt' ? 100 : e.forWhom === 'vienna' ? 0 : (e.splitRatio != null ? e.splitRatio : 50);
+  const mattShare = h.value * pct / 100;
+  const net = e.paidBy === 'matt' ? h.value - mattShare : -mattShare;
+  if (Math.abs(net) < 0.005) return '<span class="expense-net">no settlement effect</span>';
+  return `<span class="expense-net">${net > 0 ? 'Vienna owes Matt' : 'Matt owes Vienna'} ${fmtCurrency(Math.abs(net), 'HKD')}</span>`;
 }
 
 /* ─── MODALS ─── */

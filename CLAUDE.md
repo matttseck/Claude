@@ -43,6 +43,7 @@ resulting settlement, get the user's OK, then `--apply`.
 - Hotels/flights in `japan2610` and `korea2609` were assumed paid by Matt with placeholder dates.
 
 ## Dev notes
+- `index.html` has a Breakdown tab (`renderBreakdown`, `ledgerRows`): reconciliation checks, bars by category/session/place(currency)/month/payer, sortable ledger with CSV export. Session pages have a sort menu and a per-line "Vienna owes Matt" figure.
 - Test the app with Playwright (`/opt/pw-browsers/chromium`): load `file:///.../index.html`, import JSON via `#file-input`.
 - After pushing, Pages rebuilds in about a minute; browsers cache it, so use a `?v=N` query to bypass.
 - Sync code lives at the bottom of `index.html` (`initSync`, `pushToRemote`); a `?sync=<db url>` link configures a new device.
